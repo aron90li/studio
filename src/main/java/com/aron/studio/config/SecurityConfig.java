@@ -27,9 +27,30 @@ public class SecurityConfig {
     // Security 拦截 -> 不匹配 /api/auth/** -> 命中 anyRequest().authenticated() -> 检查是否已登录 -> 没 token 401, token 正确, 放行
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
-        // SecurityContextHolderFilter -> JwtAuthenticationFilter
-        // -> UsernamePasswordAuthenticationFilter 禁用了 -> AuthorizationFilter
-        // -> ExceptionTranslationFilter
+        // 执行顺序：FilterChain有13个过滤器，顺序如下：
+        // -> 1 SecurityContextHolderFilter (第3个)
+        // -> 2 JwtAuthenticationFilter (第7个) (设置 SecurityContextHolder)
+        // -> 3 AuthorizationFilter (第13个) 路径匹配规则，给过滤器 AuthorizationFilter 使用
+
+        /**
+         * 过滤器执行顺序
+         * DisableEncodeUrlFilter
+         * WebAsyncManagerIntegrationFilter
+         * SecurityContextHolderFilter
+         * HeaderWriterFilter
+         * CorsFilter
+         * LogoutFilter
+         * JwtAuthenticationFilter
+         * RequestCacheAwareFilter
+         * SecurityContextHolderAwareRequestFilter
+         * AnonymousAuthenticationFilter
+         * SessionManagementFilter
+         * ExceptionTranslationFilter
+         * AuthorizationFilter  路径匹配
+         */
+
+        // UsernamePasswordAuthenticationFilter这个匹配器是用来处理表单登录的，formLogin
+        // 默认情况下它会拦截所有的POST请求，并尝试从请求中获取用户名和密码进行认证。如果你禁用了表单登录，那么这个过滤器就不会被使用了。
 
         http.cors(cors -> cors.configurationSource(request -> {
                     CorsConfiguration config = new CorsConfiguration();
@@ -78,16 +99,6 @@ public class SecurityConfig {
                             """);
                 }));
 
-
-        // 实际上会创建两条规则：
-        // 1. 规则1: 路径匹配 "/api/auth/**" -> AuthorizationDecision(PERMIT_ALL)
-        // 2. 规则2: 路径匹配 anyRequest() -> AuthorizationDecision(IS_AUTHENTICATED)
-        // 创建映射表 RequestMatcher → AuthorizationManager
-//[
-//        (RequestMatcher("/api/auth/**"), AuthorizationManager(PERMIT_ALL)),
-//        (RequestMatcher("/error"),      AuthorizationManager(PERMIT_ALL)),
-//        (AnyRequestMatcher,             AuthorizationManager(AUTHENTICATED))
-//]
         // 给过滤器 AuthorizationFilter 使用
         return http.build();
     }
