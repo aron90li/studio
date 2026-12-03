@@ -218,7 +218,7 @@
                     </descriptors>
                     <!-- tar.gz 不随 install/deploy 附带 不安装（install）到本地仓库，不部署（deploy）到远程仓库-->
                     <attach>false</attach>
-                    <finalName>${artifactId}</finalName>
+                    <finalName>${project.artifactId}</finalName>
                     <appendAssemblyId>false</appendAssemblyId>
                 </configuration>
                 <executions>
