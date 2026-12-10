@@ -19,6 +19,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <spring-ai.version>2.0.0</spring-ai.version>
+        <flink.version>2.2.0</flink.version>
     </properties>
 
     <dependencies>
@@ -151,6 +152,56 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+
+        <!-- Flink -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-streaming-java</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-table-api-java</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-table-runtime</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-clients</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-kubernetes</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-datagen</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-table-planner-loader</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <!-- 注意：不要同时引入 flink-table-planner / flink-table-planner_2.12（planner 本体）。
+             loader 会把真正的 planner 打成嵌套 jar 用独立 ClassLoader 加载；两个同时存在时，
+             两者都在 META-INF/services 里注册了 identifier=default 的 ExecutorFactory/PlannerFactory，
+             FactoryUtil 会报 "Multiple factories for identifier 'default'" 歧义错误。 -->
+        <!-- 本地 MiniCluster 的 Flink Web UI（前端静态资源由它提供）。
+             仅本地调试用，可在浏览器里看 DAG / 任务状态 / 背压；k8s 分支不需要。 -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-runtime-web</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <!-- 本地执行只用到 flink-table-api-java 里的 Parser / SetOperation / SqlParserEOFException，
+             不需要 flink-sql-gateway（SessionContext / ScriptExecutor 那套已弃用，避免引入 gateway session）。 -->
 
     </dependencies>
     <dependencyManagement>
