@@ -226,6 +226,14 @@
         <!--影响所有产物，包括 thin jar 和 fat jar -->
         <!-- <finalName>${artifactId}</finalName> -->
         <plugins>
+            <!-- 测试 JVM 也用 UTF-8，否则 Flink 的中文异常信息在控制台/报告里会乱码 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Dfile.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

@@ -1,0 +1,6 @@
+-- 不通过：EXECUTE STATEMENT SET 块为空
+CREATE TABLE snk (id BIGINT) WITH ('connector' = 'print');
+
+EXECUTE STATEMENT SET
+BEGIN
+END;

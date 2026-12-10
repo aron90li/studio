@@ -146,6 +146,15 @@ public final class LocalSqlScriptRunner {
     }
 
     /**
+     * 逐条产出「原始 SQL + 解析出的 Operation」，且是惰性的：
+     * 调用方处理完一条再取一条，这样 DDL 可以先执行、后面的语句解析时表已存在。
+     * （一次性 readAll 会让 INSERT 在 DDL 执行前就被 parse，导致 table not found）
+     */
+    public static SqlStatementReader statementIterator(String script, Parser parser) {
+        return new SqlStatementReader(script, parser);
+    }
+
+    /**
      * 与官方 {@code OperationExecutor#callSetOperation} 的分支保持一致：
      * key + value 都有 → 设置属性；两者都为空 → 等价于 SET;（列出全部配置）；其他 → 非法。
      */
@@ -182,7 +191,7 @@ public final class LocalSqlScriptRunner {
      * 照搬 {@code ScriptExecutor.ResultIterator} 的切分逻辑（含 prefetch 与 SqlParserEOFException 续读），
      * 只把"执行"换成"解析成 Operation 后交给调用方"。
      */
-    private static final class SqlStatementReader implements Iterator<SqlStatement> {
+    public static final class SqlStatementReader implements Iterator<SqlStatement> {
 
         private final String script;
         private final Parser parser;
@@ -308,6 +317,11 @@ public final class LocalSqlScriptRunner {
             } else {
                 return false;
             }
+        }
+
+        /** 当前（或最近一次解析失败的）语句原文，供调用方在异常时定位问题 SQL */
+        public String currentStatement() {
+            return statement;
         }
 
         @Override

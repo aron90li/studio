@@ -2,6 +2,7 @@ package com.aron.studio.controller;
 
 import com.aron.studio.data.Response;
 import com.aron.studio.data.dto.flink.DeployScriptDTO;
+import com.aron.studio.data.flink.LocalSqlGrammarChecker;
 import com.aron.studio.data.flink.LocalSqlScriptRunner;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
@@ -109,12 +110,70 @@ public class FlinkController {
         }
     }
 
+    /**
+     * SQL 语法/语义校验：只校验，不提交作业、不启动 MiniCluster。
+     * <p>DDL/SET 就地执行（只改内存 catalog，保证后续语句能引用前面的表），
+     * INSERT/CTAS/EXECUTE STATEMENT SET 只编译出执行计划。
+     */
     @PostMapping("/grammarCheck")
     public Response<Map<String, String>> grammarCheck(@RequestBody DeployScriptDTO deployScriptDTO) {
         try {
+            Configuration mergedConfig =
+                    deployScriptDTO.getConfigYaml() == null
+                            ? new Configuration()
+                            : loadFromYamlString(deployScriptDTO.getConfigYaml());
+            Map<String, String> executionOptions = deployScriptDTO.getExecutionConfig();
+            if (executionOptions != null) {
+                mergedConfig.addAll(Configuration.fromMap(executionOptions));
+            }
+            mergedConfig.setString("execution.target", "local");
+            if (executionOptions == null || !executionOptions.containsKey("parallelism.default")) {
+                mergedConfig.setString("parallelism.default", "1");
+            }
 
+            LocalSqlGrammarChecker.Result result =
+                    LocalSqlGrammarChecker.check(deployScriptDTO.getScript(), mergedConfig);
 
             Map<String, String> data = new LinkedHashMap<>();
+            data.put("status", result.passed() ? "OK" : "FAILED");
+            data.put("statements", String.valueOf(result.statements()));
+            data.put("executed", String.valueOf(result.executed()));
+            data.put("explained", String.valueOf(result.explained()));
+
+            if (!result.passed()) {
+                LocalSqlGrammarChecker.Failure failure = result.failure();
+                data.put("failedIndex", String.valueOf(failure.index()));
+                data.put("failedSql", failure.sql());
+                data.put("errorType", failure.errorType());
+                data.put("reason", failure.reason());
+                data.put("rawError", failure.errorType() + ": " + failure.reason());
+
+                // 完整堆栈打日志（含 Flink 原始异常链）
+                log.error(
+                        "grammarCheck FAILED at statement #{}/{}, errorType={}\n--- failed sql ---\n{}\n--- reason ---\n{}",
+                        failure.index(),
+                        result.statements(),
+                        failure.errorType(),
+                        failure.sql(),
+                        failure.reason(),
+                        failure.cause());
+
+
+                Response<Map<String, String>> response =
+                        Response.fail(
+                                "grammarCheck failed at statement #"
+                                        + failure.index()
+                                        + ": "
+                                        + failure.reason());
+                response.setData(data);
+                return response;
+            }
+
+            log.info(
+                    "grammarCheck passed, statements={}, executed={}, explained={}",
+                    result.statements(),
+                    result.executed(),
+                    result.explained());
             return Response.success(data);
         } catch (Exception e) {
             log.error("Failed to grammarCheck.", e);
