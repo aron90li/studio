@@ -106,12 +106,6 @@ public final class LocalSqlGrammarChecker {
                 } else {
                     explained++;
                 }
-                log.info(
-                        "grammar check #{}: {} -> {}\n--- sql ---\n{}",
-                        statements,
-                        statement.operation().getClass().getSimpleName(),
-                        handling,
-                        statement.sql());
             } catch (Throwable t) {
                 // 打完整堆栈（含 Flink 原始异常链）
                 log.error(

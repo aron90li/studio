@@ -21,8 +21,12 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +40,10 @@ public class FlinkController {
     @PostMapping("/deployScript")
     public Response<Map<String, String>> deployScript(@RequestBody DeployScriptDTO deployScriptDTO) {
         try {
-            Configuration mergedConfig = loadFromYamlString(deployScriptDTO.getConfigYaml());
+            Configuration mergedConfig =
+                    deployScriptDTO.getConfigYaml() == null
+                            ? new Configuration()
+                            : loadFromYamlString(deployScriptDTO.getConfigYaml());
             Configuration executionConfig = Configuration.fromMap(deployScriptDTO.getExecutionConfig());
             mergedConfig.addAll(executionConfig);
 
@@ -92,7 +99,7 @@ public class FlinkController {
             if (executionOptions == null || !executionOptions.containsKey("parallelism.default")) {
                 mergedConfig.setString("parallelism.default", "1");
             }
-            String webUi = "http://localhost:8081";
+            String webUi = "http://" + localIp() + ":8081";
 
             LocalSqlScriptRunner.Result result = LocalSqlScriptRunner.run(deployScriptDTO.getScript(), mergedConfig);
 
@@ -106,8 +113,65 @@ public class FlinkController {
             return Response.success(data);
         } catch (Throwable t) {
             log.error("Failed to deploy script to local cluster.", t);
-            return Response.fail("Failed to deploy script to local cluster: " + t.getMessage());
+            // 只取最外层 message 会丢失根因（如 "Failed to execute sql"），这里拼上根因
+            return Response.fail("Failed to deploy script to local cluster: " + rootCauseMessage(t));
         }
+    }
+
+    /**
+     * 取本机网卡上的 IPv4 地址（优先站点本地地址，排除回环），给 Web UI 用。
+     * 取不到时回退到主机地址，再不行用 localhost。
+     */
+    private static String localIp() {
+        // 优先取默认路由所在网卡的地址（UDP connect 不实际发包，只用来让内核选出口网卡），
+        // 避免拿到 Windows 连接共享/虚拟网卡的 192.168.137.1 这类地址
+        try (java.net.DatagramSocket socket = new java.net.DatagramSocket()) {
+            socket.connect(InetAddress.getByName("8.8.8.8"), 53);
+            InetAddress address = socket.getLocalAddress();
+            if (address instanceof Inet4Address && !address.isLoopbackAddress()) {
+                return address.getHostAddress();
+            }
+        } catch (Exception ignored) {
+            // 没有默认路由时走下面的网卡遍历
+        }
+        try {
+            Enumeration<NetworkInterface> nics = NetworkInterface.getNetworkInterfaces();
+            while (nics != null && nics.hasMoreElements()) {
+                NetworkInterface nic = nics.nextElement();
+                if (!nic.isUp() || nic.isLoopback() || nic.isVirtual()) {
+                    continue;
+                }
+                Enumeration<InetAddress> addresses = nic.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+                    if (address instanceof Inet4Address && address.isSiteLocalAddress()) {
+                        return address.getHostAddress();
+                    }
+                }
+            }
+            return InetAddress.getLocalHost().getHostAddress();
+        } catch (Exception e) {
+            return "localhost";
+        }
+    }
+
+    /**
+     * 取异常链最底层的原因，避免只返回 "Failed to execute sql" 这种没有信息量的外层消息。
+     * 例：Failed to execute sql -> Could not start rest endpoint on any port in port range 8081
+     */
+    private static String rootCauseMessage(Throwable t) {
+        Throwable root = t;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String rootMessage = root.getMessage() == null || root.getMessage().isBlank()
+                ? root.toString()
+                : root.getMessage();
+        String outerMessage = t.getMessage();
+        if (root != t && outerMessage != null && !outerMessage.isBlank() && !rootMessage.contains(outerMessage)) {
+            return outerMessage + " -> " + rootMessage;
+        }
+        return rootMessage;
     }
 
     /**
