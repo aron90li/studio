@@ -9,6 +9,7 @@ import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 import org.apache.flink.table.api.internal.TableEnvironmentInternal;
 import org.apache.flink.table.api.internal.TableResultInternal;
 import org.apache.flink.table.delegation.Parser;
+import org.apache.flink.table.operations.CreateTableASOperation;
 import org.apache.flink.table.operations.ModifyOperation;
 import org.apache.flink.table.operations.Operation;
 import org.apache.flink.table.operations.SinkModifyOperation;
@@ -107,6 +108,14 @@ public final class LocalSqlScriptRunner {
                     insertStatements++;
                 }
                 handling = "StatementSet(EXECUTE块)";
+            } else if (operation instanceof CreateTableASOperation createTableASOperation) {
+                // CTAS：先立即建表（后面的语句可能引用这张表），只把 insert 部分并入统一提交，
+                // 否则 executeSql 会立刻提交一个作业，和攒着的 INSERT 抢同一个 rest 端口
+                internalEnv.executeInternal(createTableASOperation.getCreateTableOperation());
+                modifyOperations.add(
+                        createTableASOperation.toSinkModifyOperation(internalEnv.getCatalogManager()));
+                insertStatements++;
+                handling = "StatementSet(CTAS)";
             } else {
                 // DELETE / CREATE TABLE / CTAS 等交给 TableEnvironment 原生执行
                 TableResult result = tableEnv.executeSql(statement.sql());

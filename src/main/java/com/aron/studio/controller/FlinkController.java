@@ -148,7 +148,8 @@ public class FlinkController {
 
     public static void main(String[] args) throws Exception {
         String yaml = FileUtils.readFileToString(new File("src/main/resources/flink/config/local/config.yaml"), "UTF-8");
-        String script = FileUtils.readFileToString(new File("src/main/resources/flink/sql/flink.sql"), "UTF-8");
+        // String script = FileUtils.readFileToString(new File("src/main/resources/flink/sql/flink.sql"), "UTF-8");
+        String script = FileUtils.readFileToString(new File("src/main/resources/flink/sql/create_table_as_select.sql"), "UTF-8");
 
         FlinkController controller = new FlinkController();
         DeployScriptDTO deployScriptDTO = new DeployScriptDTO();
