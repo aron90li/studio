@@ -109,6 +109,19 @@ public class FlinkController {
         }
     }
 
+    @PostMapping("/grammarCheck")
+    public Response<Map<String, String>> grammarCheck(@RequestBody DeployScriptDTO deployScriptDTO) {
+        try {
+
+
+            Map<String, String> data = new LinkedHashMap<>();
+            return Response.success(data);
+        } catch (Exception e) {
+            log.error("Failed to grammarCheck.", e);
+            return Response.fail("Failed to grammarCheck: " + e.getMessage());
+        }
+    }
+
     public static Configuration loadFromYamlString(String yaml) throws Exception {
         Map<String, Object> root;
         try (InputStream in = new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8))) {
