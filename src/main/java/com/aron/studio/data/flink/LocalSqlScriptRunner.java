@@ -1,6 +1,7 @@
 package com.aron.studio.data.flink;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.output.TeeOutputStream;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.api.SqlParserEOFException;
@@ -17,6 +18,11 @@ import org.apache.flink.table.operations.StatementSetOperation;
 import org.apache.flink.table.operations.command.SetOperation;
 import org.apache.flink.util.StringUtils;
 
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -63,7 +69,51 @@ public final class LocalSqlScriptRunner {
     public record Result(String jobId, int executedStatements, int setStatements, int insertStatements) {
     }
 
+    /** 是否已重定向 System.out/err（幂等，只需一次） */
+    private static volatile boolean stdoutRedirected = false;
+
+    /**
+     * Flink 的 print sink 是把结果打到 {@code System.out}，不走 slf4j，所以 logback 抓不到、日志文件里也没有。
+     * 而 Flink Web UI 的 Stdout 页读的是 "<taskmanager.log.path 去掉扩展名>.out"。
+     * 这里把 System.out / System.err tee 一份到该文件，就能在
+     * Web UI → TaskManager → Stdout 里直接看到 print 的输出（控制台照旧打印，不受影响）。
+     */
+    private static void ensureStdoutRedirected(Configuration configuration) {
+        if (stdoutRedirected) {
+            return;
+        }
+        synchronized (LocalSqlScriptRunner.class) {
+            if (stdoutRedirected) {
+                return;
+            }
+            String logPath = configuration.getString("taskmanager.log.path", "logs/studio.log");
+            String outPath = logPath.contains(".")
+                    ? logPath.substring(0, logPath.lastIndexOf('.')) + ".out"
+                    : logPath + ".out";
+            try {
+                Path path = Path.of(outPath).toAbsolutePath();
+                if (path.getParent() != null) {
+                    Files.createDirectories(path.getParent());
+                }
+                PrintStream tee = new PrintStream(
+                        new TeeOutputStream(
+                                System.out,
+                                Files.newOutputStream(
+                                        path, StandardOpenOption.CREATE, StandardOpenOption.APPEND)),
+                        true,
+                        StandardCharsets.UTF_8);
+                System.setOut(tee);
+                System.setErr(tee);
+                stdoutRedirected = true;
+                log.info("Redirected System.out/err to {}, view it in Flink Web UI → TaskManager → Stdout", path);
+            } catch (Exception e) {
+                log.warn("Failed to redirect System.out/err to {}, Web UI stdout will be empty", outPath, e);
+            }
+        }
+    }
+
     public static Result run(String script, Configuration configuration) throws Exception {
+        ensureStdoutRedirected(configuration);
         StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment(configuration);
         StreamTableEnvironment tableEnv = StreamTableEnvironment.create(env);
         TableEnvironmentInternal internalEnv = (TableEnvironmentInternal) tableEnv;

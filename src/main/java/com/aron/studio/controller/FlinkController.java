@@ -99,6 +99,13 @@ public class FlinkController {
             if (executionOptions == null || !executionOptions.containsKey("parallelism.default")) {
                 mergedConfig.setString("parallelism.default", "1");
             }
+            // 日志路径兜底：TM/JM 的 Logs 页读这里，Stdout 页读同名 .out（print 输出被 tee 到该文件）
+            if (executionOptions == null || !executionOptions.containsKey("taskmanager.log.path")) {
+                mergedConfig.setString("taskmanager.log.path", "logs/studio.log");
+            }
+            if (executionOptions == null || !executionOptions.containsKey("web.log.path")) {
+                mergedConfig.setString("web.log.path", "logs/studio.log");
+            }
             String webUi = "http://" + localIp() + ":8081";
 
             LocalSqlScriptRunner.Result result = LocalSqlScriptRunner.run(deployScriptDTO.getScript(), mergedConfig);

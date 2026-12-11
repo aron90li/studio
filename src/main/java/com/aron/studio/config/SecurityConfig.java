@@ -80,7 +80,7 @@ public class SecurityConfig {
                 // AiController 中已在同步线程通过 getCurrentUserId() 手动认证,
                 // 因此对 /api/ai/** 放行, 由 Controller 自行控制认证.
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/ai/**", "/error").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/ai/**", "/api/flink/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex.authenticationEntryPoint((req, res, e) -> {
