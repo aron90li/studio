@@ -184,6 +184,58 @@
             <artifactId>flink-connector-datagen</artifactId>
             <version>${flink.version}</version>
         </dependency>
+
+        <!-- JSON 格式：Kafka / ES 等用 'format'='json' 时必需（table-runtime 只自带 raw） -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-json</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+
+        <!-- ===== Flink SQL Connector（版本后缀 -2.x 表示绑定的 Flink 版本，需与 2.2 匹配） ===== -->
+        <!-- connector 公共基类（DeliveryGuarantee 等），Kafka / ES 等都依赖它，必须显式引入 -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-base</artifactId>
+            <version>${flink.version}</version>
+        </dependency>
+        <!-- Kafka：5.1.0-2.2 对应 Flink 2.2 -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-kafka</artifactId>
+            <version>5.1.0-2.2</version>
+        </dependency>
+        <!-- Paimon：paimon-flink-2.0 是 Flink 2.x 的绑定（2.0/2.1/2.2 共用），bundle 已含 flink-common -->
+        <dependency>
+            <groupId>org.apache.paimon</groupId>
+            <artifactId>paimon-flink-2.0</artifactId>
+            <version>2.1.0</version>
+        </dependency>
+        <!-- Elasticsearch：4.0.0-2.0 对应 Flink 2.0（2.x 通用）；若集群是 ES8 可换 flink-connector-elasticsearch8 -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-elasticsearch7</artifactId>
+            <version>4.0.0-2.0</version>
+        </dependency>
+        <!-- JDBC（MySQL / OceanBase）：官方尚无 Flink 2.x 版本，最新只到 3.4.0-1.20。
+             实测在 Flink 2.2 上会抛 NoClassDefFoundError: SinkFunction（2.x 已移除该 API），
+             等官方发布 2.x 版本后再打开。驱动 mysql-connector-j / oceanbase-client 已在上面引入。 -->
+        <!--
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-jdbc</artifactId>
+            <version>3.4.0-1.20</version>
+        </dependency>
+        -->
+        <!-- StarRocks：同理，最新 1.2.17_flink-1.20 是基于 Flink 1.20 编译的，
+             实测在 2.2 上抛 NoSuchMethodError: ResolvedCatalogTable.getSchema()，等官方支持 2.x。 -->
+        <!--
+        <dependency>
+            <groupId>com.starrocks</groupId>
+            <artifactId>flink-connector-starrocks</artifactId>
+            <version>1.2.17_flink-1.20</version>
+        </dependency>
+        -->
         <dependency>
             <groupId>org.apache.flink</groupId>
             <artifactId>flink-table-planner-loader</artifactId>
